@@ -1,2 +1,2 @@
-// Public configuration only. Never put a service-role key here.
-window.CHESS_ONLINE = { url: '', key: '', coachUrl: '' };
+// Public browser configuration; no private credentials.
+window.CHESS_ONLINE = {"url":"https://odbksossvnawuhfxatne.supabase.co","key":"sb_publishable_Qt33xpfwa5UmJCdn7l39RA_PK-a-c8z","coachUrl":""};
