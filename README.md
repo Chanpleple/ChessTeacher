@@ -1,3 +1,3 @@
 # ChessTeacher
-this is an AI based chess teacher. learn. chess.
+this is a chess teacher. learn. chess.
 https://chanpleple.github.io/ChessTeacher/
