@@ -12,6 +12,10 @@ begin
  begin perform public.chess_search70('bullet',true);raise exception 'Unverified user accepted';exception when others then if sqlerrm='Unverified user accepted' then raise;end if;end;
  perform set_config('request.jwt.claim.sub',a::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated','aal','aal1')::text,true);
+ if public.chess_release70() then raise exception 'Release gate not closed by default';end if;
+ if has_table_privilege('authenticated','chess_private.release70','UPDATE') or has_function_privilege('anon','public.chess_release70()','EXECUTE') then raise exception 'Release flag not private';end if;
+ begin perform public.chess_search70('bullet',true);raise exception 'Closed release accepted search';exception when others then if sqlerrm<>'Public matchmaking is not enabled yet' then raise;end if;end;
+ update chess_private.release70 set public_enabled=true where singleton;
  if public.chess_search70('bullet',true) is not null then raise exception 'Unexpected match';end if;
  perform set_config('request.jwt.claim.sub',b::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated','aal','aal1')::text,true);
