@@ -1,0 +1,9 @@
+# ChessTeacher 6.7 — Engine and rules sources
+
+- Stockfish.js 18.0.8, neural NNUE single-threaded lite build, GPL-3.0. Corresponding upstream source/build instructions: https://github.com/nmrugg/stockfish.js and https://github.com/official-stockfish/Stockfish . Binary assets are requested from pinned npm CDN paths at runtime.
+- chessops 0.15.2, GPL-3.0-or-later: https://github.com/niklasf/chessops . Variant rules are imported from the pinned package; no proprietary engine code is claimed.
+- Experimental Maia-3 5M browser inference: CSSLab, University of Toronto, https://github.com/CSSLab/maia3 and https://huggingface.co/UofTCSSLab/Maia3-5M . The original weights follow AGPL-3.0; the ONNX conversion is requested from https://huggingface.co/cemoss17/maia3-onnx/tree/2a8295492e802fdea829cc9d30d8ad42fc3c7f72 ; the browser adapter is maia3-js and ONNX Runtime Web. The converter's MIT label does not override the original weights' license. No third-party model is uploaded to this repository. Maia is opt-in and experimental; availability depends on the external CDN, version and device.
+- Existing personality engine is an original heuristic, not a clone of a real person. The app can import legally usable PGN files to build private opening books. Lichess CC0 opening dataset: https://github.com/lichess-org/chess-openings . No claim is made that the default coach books are learned from a complete historical player corpus.
+- The lab reports results from actual completed test games, not a calibrated absolute rating. No game from variants or the lab affects online competitive standings.
+
+Before redistributing any of the external models/binaries in your own release, review the applicable source and license obligations. External engine loading, browser execution, and absolute strength require live validation.
