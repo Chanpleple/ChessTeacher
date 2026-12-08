@@ -1,4 +1,4 @@
--- Staging candidate. Do not apply to production until integration checks pass.
+-- V7 competitive schema. Public matchmaking is disabled by default for staged release.
 alter table public.chess_rooms add column v7_pool text check(v7_pool in ('bullet','blitz','rapid','classical')),
  add column v7_increment integer not null default 0 check(v7_increment between 0 and 30),
  add column v7_rated boolean not null default false;
@@ -70,6 +70,16 @@ begin
  insert into chess_private.rating70(user_id,pool,rating) select u,p,initial from unnest(array['bullet','blitz','rapid','classical']) p on conflict do nothing;
 end $$;
 revoke all on function chess_private.ensure_ratings70(uuid) from public,anon,authenticated;
+-- Production release switch: disabled by default; only the database operator may enable it.
+create table chess_private.release70(singleton boolean primary key default true check(singleton),public_enabled boolean not null default false);
+alter table chess_private.release70 enable row level security;
+revoke all on chess_private.release70 from public,anon,authenticated;
+insert into chess_private.release70(singleton,public_enabled) values(true,false);
+create function public.chess_release70() returns boolean language plpgsql stable security definer set search_path='' as $$
+begin perform chess_private.verified_chess_user();return coalesce((select public_enabled from chess_private.release70 where singleton),false);end $$;
+revoke all on function public.chess_release70() from public,anon,authenticated;
+grant execute on function public.chess_release70() to authenticated;
+
 -- Explicit opt-in via queue search, generated pseudonyms only, no messaging or user directory.
 create function public.chess_search70(mode text,is_rated boolean) returns uuid language plpgsql security definer set search_path='' as $$
 declare u uuid:=chess_private.verified_chess_user(); other uuid; rid uuid; base int; inc int; myrating float8; waited float8; t timestamptz:=clock_timestamp();
@@ -78,6 +88,7 @@ begin
  base:=case mode when 'bullet' then 60 when 'blitz' then 180 when 'rapid' then 600 else 1800 end;
  inc:=case mode when 'bullet' then 1 when 'blitz' then 2 when 'rapid' then 5 else 10 end;
  perform pg_advisory_xact_lock(61001);
+ if not public.chess_release70() then raise exception 'Public matchmaking is not enabled yet';end if;
  perform chess_private.ensure_ratings70(u);
  select id into rid from public.chess_rooms where u in(white_id,black_id) and status='playing' and result is null order by updated_at desc limit 1;
  if rid is not null then
