@@ -1,5 +1,28 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+// Test the actual UCI bridge against a deterministic protocol fixture, without downloading Stockfish.
+{
+ const output=[],sent=[];let instances=0,engine;
+ class MockEngine{constructor(){instances++;engine=this}postMessage(command){sent.push(command)}terminate(){}}
+ const scope={Worker:MockEngine,self:{},postMessage:d=>output.push(JSON.parse(JSON.stringify(d))),setTimeout:()=>1,clearTimeout:()=>{}};
+ vm.runInNewContext(readFileSync('engine94-worker.js','utf8'),scope);
+ const fen='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+ const msg=(data)=>engine.onmessage({data});
+ scope.self.onmessage({data:{id:1,fen,ms:1500,multiPV:3}});
+ msg('uciok');msg('readyok');msg('readyok');
+ assert.ok(sent.includes('go movetime 1500'));
+ msg('info depth 12 multipv 1 score cp 35 pv e2e4 e7e5 g1f3');
+ msg('info depth 12 multipv 2 score cp 20 pv d2d4 d7d5');
+ msg('info depth 11 multipv 3 score cp 10 pv c2c4');
+ msg('bestmove e2e4');
+ const first=output.at(-1);assert.equal(first.id,1);assert.equal(first.candidates.length,2);assert.deepEqual(first.candidates[0].pv,['e2e4','e7e5','g1f3']);
+ scope.self.onmessage({data:{id:2,fen,ms:500,multiPV:1}});msg('readyok');
+ msg('info depth 18 score mate 3 pv e2e4 e7e5');msg('bestmove e2e4');
+ assert.equal(instances,1);assert.equal(output.at(-1).id,2);assert.equal(output.at(-1).candidates[0].mate,3);
+ console.log('Reusable UCI bridge, same-depth MultiPV and mate scores passed.');
+}
 const browser=await chromium.launch({headless:true});
 const context=await browser.newContext({serviceWorkers:'block'});
 await context.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8080/')?route.continue():route.abort());
