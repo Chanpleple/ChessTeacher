@@ -9,7 +9,7 @@ try{
  await page.goto('http://127.0.0.1:8080/index.html');await page.locator('#board .sq').first().waitFor();
  assert.equal(await page.locator('#board .sq').count(),64);
  assert.equal((await page.locator('#rankNumber').textContent()).replace(/[^0-9]/g,''),'3450');
- assert.equal(await page.locator('#releaseVersion').textContent(),'7.0');
+ assert.equal(await page.locator('#releaseVersion').textContent(),'9.0');
  await page.locator('#board [data-square=e2]').click();await page.locator('#board [data-square=e4]').click();
  assert.match(await page.locator('#history').textContent(),/e4/);
  await page.locator('#undo').click();assert.doesNotMatch(await page.locator('#history').textContent(),/e4/);
@@ -18,5 +18,10 @@ try{
  await page.goto('http://127.0.0.1:8080/profile.html');await page.locator('#training .stat').first().waitFor();assert.match(await page.locator('#training').textContent(),/3450/);assert.equal(await page.locator('#shareWrap').isVisible(),false);
  await page.goto('http://127.0.0.1:8080/training.html');await page.locator('#board .sq').first().waitFor();assert.equal(await page.locator('#board .sq').count(),64);
  await page.goto('http://127.0.0.1:8080/studio.html');await page.locator('#board .sq').first().waitFor();assert.equal(await page.locator('#board .sq').count(),64);
+ await page.goto('http://127.0.0.1:8080/opening-trainer90.html');await page.locator('#board .sq').first().waitFor();assert.equal(await page.locator('#board .sq').count(),64);assert.ok(await page.locator('#line option').count()>=8);
+ await page.locator('#board [data-square=e2]').click();await page.locator('#board [data-square=e4]').click();assert.match(await page.locator('#progress').textContent(),/2\//);
+ await page.locator('#hint').click();assert.match(await page.locator('#status').textContent(),/Repertoire move/);
+ await page.goto('http://127.0.0.1:8080/training.html?mode=rated');await page.locator('#board .sq').first().waitFor();assert.equal(await page.locator('#record').textContent(),'1200');await page.locator('#start').click();assert.equal(await page.locator('#board .sq').count(),64);
+ await page.goto('http://127.0.0.1:8080/training.html?mode=battle');await page.locator('#start').click();await page.locator('#stop').click();assert.match(await page.locator('#feedback').textContent(),/Spieler 1|Player 1/);await page.locator('#start').click();await page.locator('#stop').click();assert.match(await page.locator('#feedback').textContent(),/Duell beendet|Battle finished/);
  assert.deepEqual(errors,[]);console.log('Guest startup, persisted points, move/undo, German beginner, private profile, training and studio passed.');
 }finally{await browser.close()}
