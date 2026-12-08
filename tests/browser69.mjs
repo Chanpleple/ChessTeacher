@@ -9,7 +9,7 @@ try{
  await page.goto('http://127.0.0.1:8080/index.html');await page.locator('#board .sq').first().waitFor();
  assert.equal(await page.locator('#board .sq').count(),64);
  assert.equal((await page.locator('#rankNumber').textContent()).replace(/[^0-9]/g,''),'3450');
- assert.equal(await page.locator('#releaseVersion').textContent(),'9.3');
+ assert.equal(await page.locator('#releaseVersion').textContent(),'9.4');
  await page.locator('#board [data-square=e2]').click();await page.locator('#board [data-square=e4]').click();
  assert.match(await page.locator('#history').textContent(),/e4/);
  await page.locator('#undo').click();assert.doesNotMatch(await page.locator('#history').textContent(),/e4/);
@@ -18,6 +18,27 @@ try{
  await page.goto('http://127.0.0.1:8080/profile.html');await page.locator('#training .stat').first().waitFor();assert.match(await page.locator('#training').textContent(),/3450/);assert.equal(await page.locator('#shareWrap').isVisible(),false);
  await page.goto('http://127.0.0.1:8080/training.html');await page.locator('#board .sq').first().waitFor();assert.equal(await page.locator('#board .sq').count(),64);
  await page.goto('http://127.0.0.1:8080/studio.html');await page.locator('#board .sq').first().waitFor();assert.equal(await page.locator('#board .sq').count(),64);
+ // Use a deterministic worker fixture; the real WASM engine is external and not exercised here.
+ await context.route('**/engine94-worker.js?*',route=>route.fulfill({contentType:'application/javascript',body:`importScripts('/vendor/chess-0.10.3.js');let count=0;self.onmessage=e=>{const {id,fen}=e.data,g=new Chess(fen),legal=g.moves({verbose:true}),m=legal.find(m=>m.from==='d2'&&m.to==='d4')||legal[0];if(!m){postMessage({id,error:'No legal moves'});return}const uci=m.from+m.to+(m.promotion||'');g.move(m);const next=g.moves({verbose:true})[0];const pv=[uci];if(next)pv.push(next.from+next.to+(next.promotion||''));postMessage({id,move:uci,candidates:[{rank:1,depth:12,score:count++===0?250:100,mate:null,uci,pv}]})}`}));
+ await page.locator('#analyze').click();
+ await page.locator('.candidate94').first().waitFor();
+ const originalFen=await page.locator('#fen').inputValue();
+ await page.locator('.candidate94').first().click();await page.locator('#linePreview94').waitFor();
+ assert.equal(await page.locator('#previewBoard94 > div').count(),64);
+ await page.locator('#previewNext94').click();assert.match(await page.locator('#previewStatus94').textContent(),/2\/2/);
+ assert.equal(await page.locator('#fen').inputValue(),originalFen);
+ await page.locator('#closePreview94').click();
+ await page.locator('#board [data-square=e2]').click();await page.locator('#board [data-square=e4]').click();
+ await page.locator('#reviewGame90').click();await page.waitForFunction(()=>document.getElementById('reviewStatus90').textContent.includes('Review complete'));
+ assert.match(await page.locator('#reviewList90').textContent(),/Blunder/);
+ assert.equal(await page.locator('#reviewGraph94 svg').count(),1);
+ await page.locator('#saveMistakes94').click();assert.match(await page.locator('#reviewSave94').textContent(),/1 new positions/);
+ await page.goto('http://127.0.0.1:8080/mistakes94.html');
+ assert.equal(await page.locator('#due94').textContent(),'1');
+ assert.doesNotMatch(await page.locator('#status94').textContent(),/d4/);
+ await page.locator('#board [data-square=d2]').click();await page.locator('#board [data-square=d4]').click();
+ assert.match(await page.locator('#status94').textContent(),/Correct!/);
+ assert.equal(await page.locator('#due94').textContent(),'0');
  await page.goto('http://127.0.0.1:8080/opening-trainer90.html');await page.locator('#board .sq').first().waitFor();assert.equal(await page.locator('#board .sq').count(),64);assert.ok(await page.locator('#line option').count()>=8);
  await page.locator('#board [data-square=e2]').click();await page.locator('#board [data-square=e4]').click();assert.match(await page.locator('#progress').textContent(),/2\//);
  await page.locator('#hint').click();assert.match(await page.locator('#status').textContent(),/Repertoire move/);
