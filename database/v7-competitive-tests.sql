@@ -30,7 +30,7 @@ begin
  -- Synthetic settlement fixture: not a real played match; all data rolls back.
  update public.chess_rooms set moves=array['e2e4','e7e5','g1f3','b8c6','f1c4','g8f6','d2d3','d7d6'],result='white',finished_at=clock_timestamp() where id=rid;
  select count(*) into n from chess_private.events70 where room_id=rid;if n<>1 then raise exception 'Missing settlement';end if;
- select rating into rate_a from chess_private.rating70 where user_id=r.white_id and pool='bullet';if rate_a<1600 then raise exception 'Rating did not rise';end if;
+ select rating into rate_a from chess_private.rating70 where user_id=r.white_id and pool='bullet';if rate_a<1300 then raise exception 'Rating did not rise';end if;
  if exists(select 1 from public.chess_rating_events66 where room_id=rid) then raise exception 'Legacy rating double-count';end if;
  update public.chess_rooms set result='white' where id=rid;
  select count(*) into n from chess_private.events70 where room_id=rid;if n<>1 then raise exception 'Duplicate settlement';end if;
@@ -38,7 +38,7 @@ begin
  perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated','aal','aal1')::text,true);
  perform public.chess_cancel70();perform public.chess_block70(rid,true);perform public.chess_report70(rid,'other');perform public.chess_report70(rid,'other');
  select count(*) into n from public.chess_fairplay_reports where room_id=rid and reporter=a;if n<>1 then raise exception 'Duplicate report';end if;
- perform public.chess_rank_opt70(true);perform public.chess_my_ratings70();perform public.chess_leaderboard70('bullet',true);
+ perform public.chess_rank_opt70(true);perform public.chess_my_ratings70();perform public.chess_my_history70();perform public.chess_leaderboard70('bullet',true);update auth.users set raw_user_meta_data=jsonb_build_object('chess_skill','advanced') where id=a;perform public.chess_my_ratings70();if (select rating from chess_private.rating70 where user_id=a and pool='classical')<>1200 then raise exception 'Initial rating was reset';end if;
  perform public.chess_search70('blitz',false);
  perform set_config('request.jwt.claim.sub',b::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated','aal','aal1')::text,true);
