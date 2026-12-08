@@ -18,5 +18,20 @@ try{
  await page.goto('http://127.0.0.1:8080/profile.html');await page.locator('#training .stat').first().waitFor();assert.match(await page.locator('#training').textContent(),/3450/);assert.equal(await page.locator('#shareWrap').isVisible(),false);
  await page.goto('http://127.0.0.1:8080/training.html');await page.locator('#board .sq').first().waitFor();assert.equal(await page.locator('#board .sq').count(),64);
  await page.goto('http://127.0.0.1:8080/studio.html');await page.locator('#board .sq').first().waitFor();assert.equal(await page.locator('#board .sq').count(),64);
+ assert.ok(await page.locator('#opening71 button').count()>=3);
+ await page.locator('#opening71 button').filter({hasText:'e4'}).first().click();
+ assert.match(await page.locator('#moveList').textContent(),/1\. e4/);
+ await page.locator('#pgn').fill('1. e4 e5 2. Nf3 Nc6 3. Bc4 *');
+ await page.locator('#loadPgn').click();assert.match(await page.locator('#status').textContent(),/5\/5/);
+ await page.keyboard.press('ArrowLeft');assert.match(await page.locator('#status').textContent(),/4\/5/);
+ await page.locator('#first').click();
+ await page.locator('#copyPgn').click();assert.match(await page.locator('#pgn').inputValue(),/Bc4/);
+ await page.locator('#pgnFile71').setInputFiles({name:'test.pgn',mimeType:'application/x-chess-pgn',buffer:Buffer.from('1. d4 d5 2. c4 *')});
+ await page.waitForFunction(()=>document.getElementById('status').textContent.includes('3/3'));
+ await page.locator('#first').click();
+ await page.evaluate(()=>{window.Worker=class{postMessage(req){if(req.multiPV!==3)throw Error('Missing MultiPV');queueMicrotask(()=>this.onmessage({data:{move:'e2e4',candidates:[{uci:'e2e4',score:40,depth:12},{uci:'d2d4',score:32,depth:12},{uci:'g1f3',score:25,depth:12}]}}))}terminate(){}}});
+ await page.locator('#analyze').click();await page.locator('#lines71 button').first().waitFor();
+ assert.equal(await page.locator('#lines71 button').count(),3);assert.match(await page.locator('#eval71').textContent(),/\+0\.40/);
+ await page.locator('#next').click();assert.equal(await page.locator('#lines71 button').count(),0);
  assert.deepEqual(errors,[]);console.log('Guest startup, persisted points, move/undo, German beginner, private profile, training and studio passed.');
 }finally{await browser.close()}
