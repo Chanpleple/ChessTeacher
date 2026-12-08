@@ -74,10 +74,11 @@ begin
  if not public.chess_room_flag(rid) then return rid;end if;rid:=null;
  end if;
  delete from chess_private.queue70 where touched<t-interval '30 seconds';
+ if exists(select 1 from chess_private.queue70 where user_id=u and touched>t-interval '1 second') then return null;end if;
  if exists(select 1 from public.chess_match_queue where user_id=u and touched>t-interval '30 seconds') then raise exception 'Cancel friend matchmaking first';end if;
  insert into chess_private.queue70(user_id,pool,rated) values(u,mode,is_rated) on conflict(user_id) do update set pool=excluded.pool,rated=excluded.rated,queued_at=case when queue70.pool=excluded.pool and queue70.rated=excluded.rated and queue70.room_id is null then queue70.queued_at else clock_timestamp() end,touched=clock_timestamp(),room_id=null;
  select coalesce((select rating from chess_private.rating70 where user_id=u and pool=mode),1500) into myrating;
- select extract(epoch from(t-queued_at)) into waited from chess_private.queue70 where user_id=u;
+ select greatest(0,extract(epoch from(t-queued_at))) into waited from chess_private.queue70 where user_id=u;
  select q.user_id into other from chess_private.queue70 q
  join auth.users au on au.id=q.user_id and au.email_confirmed_at is not null and not au.is_anonymous
  left join chess_private.rating70 rr on rr.user_id=q.user_id and rr.pool=mode
@@ -99,7 +100,7 @@ begin perform pg_advisory_xact_lock(61001);select room_id into rid from chess_pr
 create function public.chess_snapshot70(room uuid) returns jsonb language plpgsql security definer set search_path='' as $$
 declare u uuid:=chess_private.verified_chess_user();r public.chess_rooms%rowtype;
 begin select * into r from public.chess_rooms where id=room and u in(white_id,black_id);if not found then raise exception 'Room unavailable';end if;
-return jsonb_build_object('id',r.id,'moves',r.moves,'status',r.status,'result',r.result,'white_ms',r.white_ms,'black_ms',r.black_ms,'clock_seconds',r.clock_seconds,'turn_started_at',r.turn_started_at,'server_now',clock_timestamp(),'side',case when r.white_id=u then 'w' else 'b' end,'pool',r.v7_pool,'increment',r.v7_increment,'rated',r.v7_rated);end $$;
+return to_jsonb(r)||jsonb_build_object('server_now',clock_timestamp());end $$;
 create function public.chess_block70(room uuid, enabled boolean) returns boolean language plpgsql security definer set search_path='' as $$
 declare u uuid:=chess_private.verified_chess_user();other uuid;
 begin perform pg_advisory_xact_lock(61001);select case when white_id=u then black_id else white_id end into other from public.chess_rooms where id=room and u in(white_id,black_id) and v7_pool is not null;
@@ -122,3 +123,24 @@ end $$;
 revoke all on function chess_private.glicko70(float8,float8,float8,float8,float8,float8,float8),chess_private.increment70(),chess_private.settle70() from public,anon,authenticated;
 revoke all on function public.chess_search70(text,boolean),public.chess_cancel70(),public.chess_snapshot70(uuid),public.chess_block70(uuid,boolean),public.chess_my_ratings70(),public.chess_rank_opt70(boolean),public.chess_leaderboard70(text,boolean) from public,anon,authenticated;
 grant execute on function public.chess_search70(text,boolean),public.chess_cancel70(),public.chess_snapshot70(uuid),public.chess_block70(uuid,boolean),public.chess_my_ratings70(),public.chess_rank_opt70(boolean),public.chess_leaderboard70(text,boolean) to authenticated;
+
+-- Public games never generate a direct rematch invitation to a stranger.
+create function chess_private.no_public_rematch70() returns trigger language plpgsql set search_path='' as $$
+begin
+ if new.rematch_of is not null and exists(select 1 from public.chess_rooms where id=new.rematch_of and v7_pool is not null) then raise exception 'Public games use matchmaking, not direct rematches';end if;
+ return new;
+end $$;
+create trigger chess_no_public_rematch70 before insert or update of rematch_of on public.chess_rooms for each row execute function chess_private.no_public_rematch70();
+revoke all on function chess_private.no_public_rematch70() from public,anon,authenticated;
+create function public.chess_report70(room uuid,reason text) returns boolean language plpgsql security definer set search_path='' as $$
+declare u uuid:=chess_private.verified_chess_user();
+begin
+ if reason is null or reason not in('engine_assistance','unusual_play','other') then raise exception 'Invalid report';end if;
+ if not exists(select 1 from public.chess_rooms r where r.id=room and u in(r.white_id,r.black_id) and r.black_id is not null and (r.result is not null or r.status='resigned')) then raise exception 'Report a completed game only';end if;
+ perform pg_advisory_xact_lock(70003);
+ if exists(select 1 from public.chess_fairplay_reports f where f.room_id=room and f.reporter=u) then return true;end if;
+ if (select count(*) from public.chess_fairplay_reports f where f.reporter=u and f.created_at>now()-interval '24 hours')>=10 then raise exception 'Daily report limit reached';end if;
+ insert into public.chess_fairplay_reports(room_id,reporter,reason) values(room,u,reason);return true;
+end $$;
+revoke all on function public.chess_report70(uuid,text) from public,anon,authenticated;
+grant execute on function public.chess_report70(uuid,text) to authenticated;
