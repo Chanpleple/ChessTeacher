@@ -1,6 +1,25 @@
-/* Static assets only. Never cache authentication callbacks, API responses, tokens or user data. */
-const CACHE='chessteacher-static-970',FILES=['index.html','beginner.html','training.html','studio.html','profile.html','ratings.html','localization.js','appearance65.js','appearance65.css','interface691.css','shell97.css','assets/inter.css','terms.html','privacy.html','vendor/chess-0.10.3.js','coach-worker64.js','bird-worker.js','profile69.js','progress95.js','profile95.css','network96.js','ratings68.js','offline69.js','board-controls81.js','board-motion92.js','motion92.css','competitive93.css','intelligence94.css','intelligence94.js','mistakes94.html','mistakes94.js','engine94-worker.js','stockfish67-loader.js','opening-trainer90.html','home90.js','platform90.css','icon.svg','manifest.webmanifest','online-config.js'];
-const base=new URL(self.registration.scope),allowed=new Set(FILES.map(x=>new URL(x,base).pathname));const staticKey=u=>new URL(u.pathname,base.origin).href;
-self.addEventListener('install',event=>event.waitUntil((async()=>{const c=await caches.open(CACHE);await Promise.all(FILES.map(async p=>{try{const u=new URL(p,base),r=await fetch(u,{cache:'reload',credentials:'omit'});if(r.ok)await c.put(u.href,r)}catch{}}))})()));
+/* 9.8: only same-origin, allowlisted public static assets are stored. No account or callback URLs. */
+const CACHE='chessteacher-static-980',FILES=['index.html','beginner.html','training.html','studio.html','profile.html','ratings.html','localization.js','appearance65.js','appearance65.css','interface691.css','shell97.css','assets/inter.css','terms.html','privacy.html','vendor/chess-0.10.3.js','coach-worker64.js','bird-worker.js','profile69.js','progress95.js','profile95.css','network96.js','ratings68.js','offline69.js','board-controls81.js','board-motion92.js','motion92.css','competitive93.css','intelligence94.css','intelligence94.js','mistakes94.html','mistakes94.js','engine94-worker.js','stockfish67-loader.js','opening-trainer90.html','home90.js','platform90.css','icon.svg','manifest.webmanifest','online-config.js'];
+const base=new URL(self.registration.scope),allowed=new Set(FILES.map(x=>new URL(x,base).pathname));
+const validVersion=u=>!u.search||(/^\?v=[0-9]{1,8}$/.test(u.search));
+function classify(request){const u=new URL(request.url);if(request.method!=='GET'||u.origin!==base.origin||!u.pathname.startsWith(base.pathname)||request.headers.has('authorization')||request.headers.has('range'))return null;
+ const p=u.pathname===base.pathname?new URL('index.html',base):u;
+ if(!allowed.has(p.pathname)||u.hash)return null;
+ const html=p.pathname.endsWith('.html');if(html?!!u.search:!validVersion(u))return null;
+ // Versioned resources stay separate; do not collapse different query strings into one entry.
+ return {url:p.href,html,versioned:!html&&!!u.search};}
+function cacheable(r,url){const cc=r.headers.get('cache-control')||'',vary=r.headers.get('vary')||'',type=r.headers.get('content-type')||'';const path=new URL(url).pathname;
+ if(!r.ok||r.status!==200||r.type!=='basic'||r.redirected||r.url&&new URL(r.url).origin!==base.origin||/\b(?:private|no-store)\b/i.test(cc)||/(?:\*|cookie|authorization)/i.test(vary))return false;
+ if(path.endsWith('.html'))return /text\/html/i.test(type);
+ if(path.endsWith('.js'))return /(?:javascript|ecmascript)/i.test(type);
+ if(path.endsWith('.css'))return /text\/css/i.test(type);
+ return !/text\/html/i.test(type);}
+async function put(cache,url,response){if(cacheable(response,url)){try{await cache.put(url,response.clone())}catch{}}}
+async function requestStatic(request){return fetch(request,{credentials:'omit',cache:'no-cache',redirect:'follow'})}
+self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);for(let i=0;i<FILES.length;i+=6)await Promise.all(FILES.slice(i,i+6).map(async p=>{try{const u=new URL(p,base),r=await requestStatic(u.href);await put(cache,u.href,r)}catch{}}))})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('chessteacher-static-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
-self.addEventListener('fetch',event=>{const r=event.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==base.origin||!u.pathname.startsWith(base.pathname)||r.headers.has('authorization'))return;if(u.searchParams.has('code')||u.searchParams.has('token')||u.searchParams.has('access_token')||u.searchParams.has('error')||u.searchParams.has('room')||u.searchParams.has('player')||u.searchParams.has('online'))return;const p=u.pathname===base.pathname?new URL('index.html',base):u;if(!allowed.has(p.pathname))return;const key=staticKey(p);event.respondWith((async()=>{const c=await caches.open(CACHE);try{const response=await fetch(r);if(response.ok&&response.type==='basic')await c.put(key,response.clone());return response}catch{const cached=await c.match(key);return cached||new Response('This page is unavailable offline. Connect once and reload.',{status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}})}})())});
+self.addEventListener('fetch',event=>{const target=classify(event.request);if(!target)return;event.respondWith((async()=>{const cache=await caches.open(CACHE),cached=await cache.match(target.url);
+ // Explicitly versioned immutable files are cache-first within this release; HTML stays network-first.
+ if(target.versioned&&cached)return cached;
+ try{const response=await requestStatic(event.request);await put(cache,target.url,response);return response}
+ catch{return cached||new Response('This page is unavailable offline. Connect once and reload.',{status:503,headers:{'Content-Type':'text/plain;charset=utf-8','Cache-Control':'no-store'}})}})())});
