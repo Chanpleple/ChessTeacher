@@ -1,0 +1,19 @@
+/* Shared local analysis and training utilities. No user data leaves the browser. */
+(()=>{'use strict';
+const uci=m=>m.from+m.to+(m.promotion||'');
+const move=(g,text)=>g.moves({verbose:true}).find(m=>uci(m)===text);
+function line(fen,pv){const g=new Chess(fen),out=[];for(const u of (Array.isArray(pv)?pv:[]).slice(0,20)){const m=move(g,u);if(!m)break;const color=g.turn(),number=Number(g.fen().split(' ')[5]);g.move(m);out.push({uci:u,san:m.san,fen:g.fen(),color,number})}return out}
+function score(c){if(!c||!Number.isFinite(c.score))throw Error('Missing engine evaluation');return Math.max(-1800,Math.min(1800,c.score))}
+function label(loss,best){return best?'Best':loss<25?'Excellent':loss<70?'Good':loss<150?'Inaccuracy':loss<300?'Mistake':'Blunder'}
+function explain(fen,u){const g=new Chess(fen),m=move(g,u);if(!m)return'No legal suggestion available.';g.move(m);const names={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};const parts=[];if(g.in_checkmate())return m.san+' delivers checkmate.';if(m.flags.includes('k')||m.flags.includes('q'))parts.push('castles, moving the king and rook');if(m.promotion)parts.push('promotes to a '+names[m.promotion]);if(m.captured)parts.push('captures a '+names[m.captured]);if(g.in_check())parts.push('gives check');if(!parts.length)parts.push('moves the '+names[m.piece]+' from '+m.from+' to '+m.to);return m.san+' '+parts.join(' and ')+'. The engine prefers this continuation at its current search depth.'}
+class Engine{constructor(onInfo=()=>{}){this.onInfo=onInfo;this.id=0;this.pending=null;this.w=new Worker('engine94-worker.js?v=94');this.w.onmessage=e=>{const d=e.data,p=this.pending;if(!p||d.id!==p.id)return;if(d.info){this.onInfo(d.info);return}if(d.error){this.close(Error(d.error));return}if(d.move){clearTimeout(p.timer);this.pending=null;p.resolve(d)}};this.w.onerror=()=>this.close(Error('Stockfish unavailable'))}
+ evaluate(fen,ms=1000,multiPV=3){if(!this.w)return Promise.reject(Error('Engine closed'));if(this.pending)return Promise.reject(Error('Engine busy'));return new Promise((resolve,reject)=>{const id=++this.id,timer=setTimeout(()=>this.close(Error('Engine timed out')),35000);this.pending={id,resolve,reject,timer};this.w.postMessage({id,fen,ms,multiPV})})}
+ close(err=Error('Cancelled')){this.w?.terminate();this.w=null;if(this.pending){const p=this.pending;this.pending=null;clearTimeout(p.timer);p.reject(err)}}}
+function storageKey(){let profile='guest';try{profile=localStorage.getItem('ct-active-profile')||'guest'}catch{}return(profile==='guest'?'':'ct-profile:'+profile+':')+'ct-mistakes94'}
+function read(){try{const a=JSON.parse(localStorage.getItem(storageKey())||'[]');if(!Array.isArray(a))return[];return a.filter(x=>x&&typeof x.fen==='string'&&typeof x.best==='string'&&typeof x.id==='string'&&Number.isFinite(x.loss)&&Number.isFinite(x.due)&&Number.isFinite(x.reps)).slice(0,150)}catch{return[]}}
+function save(items){try{localStorage.setItem(storageKey(),JSON.stringify(items.slice(0,150)));return true}catch{return false}}
+function collect(entries){const list=read(),now=Date.now();let added=0;for(const r of entries){if(r.loss<150||!r.best||r.best===r.played||!line(r.fen,[r.best]).length)continue;const id=r.fen.split(' ').slice(0,4).join(' ')+'|'+r.best;if(list.some(x=>x.id===id))continue;list.unshift({id,fen:r.fen,best:r.best,played:r.played,san:r.san,loss:r.loss,tag:r.label,reps:0,due:now});added++}return{added,ok:save(list)}}
+function schedule(id,correct){const list=read(),item=list.find(x=>x.id===id);if(!item)return false;item.reps=correct?Math.min(6,item.reps+1):0;item.due=Date.now()+(correct?Math.min(30,2**(item.reps-1))*86400000:600000);return save(list)}
+function remove(id){return save(read().filter(x=>x.id!==id))}
+window.CTIntelligence94={uci,move,line,score,label,explain,Engine,read,collect,schedule,remove};
+})();
