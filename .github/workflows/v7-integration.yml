@@ -1,0 +1,69 @@
+name: V7 isolated integration
+on:
+  push:
+    branches: [v7-competitive-preview]
+    paths:
+      - 'database/**'
+      - 'supabase/functions/**'
+      - 'tests/v7-live-local.mjs'
+      - '.github/workflows/v7-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Prepare disposable local services
+        run: |
+          supabase init --force
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('supabase/config.toml')
+          s=p.read_text()
+          s=re.sub(r'(?m)^site_url\s*=.*$', 'site_url = "http://127.0.0.1:8080"',s)
+          s=re.sub(r'(?m)^additional_redirect_urls\s*=.*$', 'additional_redirect_urls = ["http://127.0.0.1:8080"]',s)
+          a=s.index('[auth.email]')
+          b=s.find('\n[',a+1)
+          if b==-1: b=len(s)
+          part=s[a:b]
+          part,n=re.subn(r'(?m)^enable_confirmations\s*=.*$', 'enable_confirmations = true',part)
+          assert n==1
+          s=s[:a]+part+s[b:]
+          p.write_text(s)
+          PY
+          supabase start
+      - name: Reproduce production schema locally and exercise rollback fixtures
+        run: |
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -f database/v7-staging-baseline.sql
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -f database/v7-competitive.sql
+          (echo 'BEGIN;'; cat database/v7-competitive-tests.sql; echo 'ROLLBACK;') | psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema';"
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -c "UPDATE chess_private.release70 SET public_enabled=true WHERE singleton;"
+      - name: Run real Auth and two-client integration tests
+        run: |
+          npm install --no-save --ignore-scripts @supabase/supabase-js@2.49.4
+          printf 'CT_TEST_LOCAL=1\n' > /tmp/ct-v7-local.env
+          supabase functions serve chess-validate-move --env-file /tmp/ct-v7-local.env > /tmp/ct-edge.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS -X OPTIONS -H 'Origin: http://127.0.0.1:8080' 'http://127.0.0.1:54321/functions/v1/chess-validate-move' >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS -X OPTIONS -H 'Origin: http://127.0.0.1:8080' 'http://127.0.0.1:54321/functions/v1/chess-validate-move' >/dev/null
+          supabase status -o env > /tmp/ct-status.env
+          set -a
+          source /tmp/ct-status.env
+          set +a
+          node tests/v7-live-local.mjs
+      - name: Stop local services
+        if: always()
+        run: supabase stop --no-backup
