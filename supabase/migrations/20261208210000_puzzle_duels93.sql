@@ -31,7 +31,7 @@ create index if not exists puzzle_match93_a on chess_private.puzzle_match93(a,en
 create index if not exists puzzle_match93_b on chess_private.puzzle_match93(b,ends_at desc);
 create index if not exists puzzle_queue93_wait on chess_private.puzzle_queue93(touched) where match_id is null;
 create or replace function public.chess_puzzle_search93() returns uuid language plpgsql security definer set search_path='' as $$
-declare u uuid:=chess_private.verified_chess_user(); other uuid; rid uuid; t timestamptz; puzzles integer[];
+declare u uuid:=chess_private.verified_chess_user(); other uuid; rid uuid; t timestamptz; chosen_ids integer[];
 begin
  perform pg_advisory_xact_lock(93003);t:=clock_timestamp();
  if not public.chess_release70() then raise exception 'Online play unavailable'; end if;
@@ -45,9 +45,9 @@ begin
  and not exists(select 1 from chess_private.puzzle_match93 m where q.uid in(m.a,m.b) and m.ends_at>t and (m.a_index<cardinality(m.puzzles) or m.b_index<cardinality(m.puzzles)))
  order by q.touched limit 1;
  if other is null then return null;end if;
- select array_agg(id order by ord) into puzzles from (select id,random() ord from chess_private.puzzle_bank93 order by ord limit 10) s;
- if cardinality(puzzles)<5 then raise exception 'Puzzle bank unavailable';end if;
- insert into chess_private.puzzle_match93(a,b,puzzles,starts_at,ends_at) values(u,other,puzzles,t+interval '5 seconds',t+interval '95 seconds') returning id into rid;
+ select array_agg(id order by ord) into chosen_ids from (select id,random() ord from chess_private.puzzle_bank93 order by ord limit 10) s;
+ if cardinality(chosen_ids)<5 then raise exception 'Puzzle bank unavailable';end if;
+ insert into chess_private.puzzle_match93(a,b,puzzles,starts_at,ends_at) values(u,other,chosen_ids,t+interval '5 seconds',t+interval '95 seconds') returning id into rid;
  update chess_private.puzzle_queue93 set match_id=rid,touched=t where uid in(u,other);
  return rid;
 end $$;
