@@ -48,7 +48,7 @@ try{
  await page.goto('http://127.0.0.1:8080/index.html');await page.locator('#board .sq').first().waitFor();
  assert.equal(await page.locator('#board .sq').count(),64);
  assert.equal((await page.locator('#rankNumber').textContent()).replace(/[^0-9]/g,''),'3450');
- assert.equal(await page.locator('#releaseVersion').textContent(),'9.6');
+ assert.equal(await page.locator('#releaseVersion').textContent(),'9.7');
  await page.locator('#board [data-square=e2]').click();await page.locator('#board [data-square=e4]').click();
  assert.match(await page.locator('#history').textContent(),/e4/);
  await page.locator('#undo').click();assert.doesNotMatch(await page.locator('#history').textContent(),/e4/);
@@ -155,5 +155,15 @@ try{
  await page.goto('http://127.0.0.1:8080/training.html?mode=rated');
  await page.locator('#difficulty93').selectOption('basic');await page.locator('#start').click();
  assert.equal(await page.locator('#trainingBadges93 > div').count(),4);
+ // Shared shell on all major pages. Check mobile overflow and accessible active link.
+ await page.setViewportSize({width:390,height:844});
+ for(const path of ['index.html','beginner.html','training.html','studio.html','profile.html','opening-trainer90.html','mistakes94.html','multiplayer.html','swiss93.html','puzzle-battle93.html','variants.html','engine-lab.html','ratings.html']){
+  await page.goto('http://127.0.0.1:8080/'+path);
+  const nav=page.locator('.shell97');await nav.waitFor();
+  assert.equal(await nav.locator('a[aria-current=page]').count(),1,path);
+  assert.ok(await nav.locator('.shellBrand97').isVisible(),path);
+  assert.ok(await page.evaluate(()=>document.querySelector('.shell97').scrollWidth<=document.documentElement.clientWidth),path+' navigation overflow');
+  await nav.locator('summary').click();assert.ok(await nav.locator('.shellMenu97 a').first().isVisible(),path);await nav.locator('summary').click();
+ }
  assert.deepEqual(errors,[]);console.log('Guest startup, persisted points, move/undo, German beginner, private profile, training and studio passed.');
 }finally{await browser.close()}
