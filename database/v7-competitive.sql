@@ -62,13 +62,13 @@ begin
 end $$;
 create trigger chess_settle70 after update of result on public.chess_rooms for each row execute function chess_private.settle70();
 -- Initial self-assessed skill is applied once to each pool. Metadata is never used for authorization.
-create function chess_private.ensure_ratings70(u uuid) returns void language plpgsql security definer set search_path='' as $
+create function chess_private.ensure_ratings70(u uuid) returns void language plpgsql security definer set search_path='' as $$
 declare initial float8;
 begin
  select case raw_user_meta_data->>'chess_skill' when 'new' then 400 when 'beginner' then 800 when 'intermediate' then 1200 when 'advanced' then 1600 else 1200 end into initial from auth.users where id=u;
  if initial is null then raise exception 'Account unavailable';end if;
  insert into chess_private.rating70(user_id,pool,rating) select u,p,initial from unnest(array['bullet','blitz','rapid','classical']) p on conflict do nothing;
-end $;
+end $$;
 revoke all on function chess_private.ensure_ratings70(uuid) from public,anon,authenticated;
 -- Explicit opt-in via queue search, generated pseudonyms only, no messaging or user directory.
 create function public.chess_search70(mode text,is_rated boolean) returns uuid language plpgsql security definer set search_path='' as $$
