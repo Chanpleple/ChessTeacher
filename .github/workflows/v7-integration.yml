@@ -48,6 +48,7 @@ jobs:
           psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -f database/v7-competitive.sql
           (echo 'BEGIN;'; cat database/v7-competitive-tests.sql; echo 'ROLLBACK;') | psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1
           psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema';"
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 -c "UPDATE chess_private.release70 SET public_enabled=true WHERE singleton;"
       - name: Run real Auth and two-client integration tests
         run: |
           npm install --no-save --ignore-scripts @supabase/supabase-js@2.49.4
