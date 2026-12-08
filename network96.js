@@ -1,0 +1,9 @@
+/* Small deterministic scheduling and snapshot guards, shared with regression fixtures. */
+(()=>{'use strict';
+function backoff(failures,base=1000,cap=12000){return Math.min(cap,base*2**Math.max(0,Math.min(8,failures-1)))}
+function interval({realtime=false,hidden=false,waiting=false,finished=false,failures=0,ownTurn=false}={}){if(finished)return Infinity;if(failures)return backoff(failures,1500,12000);if(hidden)return realtime?12000:4000;if(realtime)return 8000;if(waiting)return 1800;return ownTurn?1800:900}
+function searchInterval(elapsed,hidden=false){return hidden?4500:elapsed<15000?1200:elapsed<60000?2200:3500}
+function inspect(snapshot,previous,id,uid){if(!snapshot||snapshot.id!==id||![snapshot.white_id,snapshot.black_id].includes(uid)||!Array.isArray(snapshot.moves)||snapshot.moves.length>600||!['waiting','playing','resigned'].includes(snapshot.status)||snapshot.result!=null&&!['white','black','draw'].includes(snapshot.result)||!Number.isFinite(Date.parse(snapshot.server_now))||!Number.isFinite(Date.parse(snapshot.updated_at)))return 'invalid';if(previous&&(snapshot.moves.length<previous.moves.length||Date.parse(snapshot.updated_at)<Date.parse(previous.updated_at)||previous.result&&snapshot.result!==previous.result||previous.status==='resigned'&&snapshot.status!=='resigned'))return 'stale';return 'ok'}
+function stateKey(r){return JSON.stringify([r.white_id,r.black_id,r.status,r.result,r.resigned_by,r.finish_reason,r.clock_seconds,r.white_ms,r.black_ms,r.turn_started_at,r.draw_offer_by,r.draw_offer_ply,r.custom_code,r.v7_pool,r.v7_increment,r.v7_rated,r.rated,r.finished_at])}
+window.CTNet96={backoff,interval,searchInterval,inspect,stateKey};
+})();
