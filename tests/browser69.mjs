@@ -9,7 +9,7 @@ try{
  await page.goto('http://127.0.0.1:8080/index.html');await page.locator('#board .sq').first().waitFor();
  assert.equal(await page.locator('#board .sq').count(),64);
  assert.equal((await page.locator('#rankNumber').textContent()).replace(/[^0-9]/g,''),'3450');
- assert.equal(await page.locator('#releaseVersion').textContent(),'9.0');
+ assert.equal(await page.locator('#releaseVersion').textContent(),'9.1');
  await page.locator('#board [data-square=e2]').click();await page.locator('#board [data-square=e4]').click();
  assert.match(await page.locator('#history').textContent(),/e4/);
  await page.locator('#undo').click();assert.doesNotMatch(await page.locator('#history').textContent(),/e4/);
