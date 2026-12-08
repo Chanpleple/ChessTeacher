@@ -7,7 +7,7 @@ alter table public.chess_rooms add constraint chess_rooms_clock_seconds_check ch
 create table chess_private.queue70(user_id uuid primary key references auth.users on delete cascade, pool text not null, rated boolean not null, queued_at timestamptz not null default clock_timestamp(), touched timestamptz not null default clock_timestamp(), room_id uuid references public.chess_rooms on delete cascade);
 create table chess_private.blocks70(user_id uuid references auth.users on delete cascade, other_id uuid references auth.users on delete cascade, primary key(user_id,other_id),check(user_id<>other_id));
 create table chess_private.rating70(user_id uuid references auth.users on delete cascade,pool text not null, rating float8 not null default 1500, rd float8 not null default 350, volatility float8 not null default .06,games int not null default 0,updated_at timestamptz not null default now(),primary key(user_id,pool));
-create table chess_private.events70(room_id uuid primary key references public.chess_rooms on delete cascade, pool text not null, white_id uuid not null references auth.users on delete cascade,black_id uuid not null references auth.users on delete cascade, result text not null,settled_at timestamptz not null default clock_timestamp());
+create table chess_private.events70(room_id uuid primary key references public.chess_rooms on delete cascade, pool text not null, white_id uuid not null references auth.users on delete cascade,black_id uuid not null references auth.users on delete cascade, result text not null,old_white float8 not null,new_white float8 not null,old_black float8 not null,new_black float8 not null,settled_at timestamptz not null default clock_timestamp());
 create table chess_private.rank70(user_id uuid primary key references auth.users on delete cascade, alias text not null unique default ('Player-'||replace(gen_random_uuid()::text,'-','')), enabled boolean not null default false);
 alter table chess_private.queue70 enable row level security;
 alter table chess_private.blocks70 enable row level security;
@@ -58,9 +58,18 @@ begin
  z:=chess_private.glicko70(b.rating,b.rd,b.volatility,w.rating,least(350.0,sqrt(w.rd*w.rd+wd*power(173.7178*w.volatility,2))),1-s,bd);
  update chess_private.rating70 set rating=a[1],rd=a[2],volatility=a[3],games=games+1,updated_at=now() where user_id=w.user_id and pool=w.pool;
  update chess_private.rating70 set rating=z[1],rd=z[2],volatility=z[3],games=games+1,updated_at=now() where user_id=b.user_id and pool=b.pool;
- insert into chess_private.events70(room_id,pool,white_id,black_id,result) values(new.id,new.v7_pool,new.white_id,new.black_id,new.result);return new;
+ insert into chess_private.events70(room_id,pool,white_id,black_id,result,old_white,new_white,old_black,new_black) values(new.id,new.v7_pool,new.white_id,new.black_id,new.result,w.rating,a[1],b.rating,z[1]);return new;
 end $$;
 create trigger chess_settle70 after update of result on public.chess_rooms for each row execute function chess_private.settle70();
+-- Initial self-assessed skill is applied once to each pool. Metadata is never used for authorization.
+create function chess_private.ensure_ratings70(u uuid) returns void language plpgsql security definer set search_path='' as $
+declare initial float8;
+begin
+ select case raw_user_meta_data->>'chess_skill' when 'new' then 400 when 'beginner' then 800 when 'intermediate' then 1200 when 'advanced' then 1600 else 1200 end into initial from auth.users where id=u;
+ if initial is null then raise exception 'Account unavailable';end if;
+ insert into chess_private.rating70(user_id,pool,rating) select u,p,initial from unnest(array['bullet','blitz','rapid','classical']) p on conflict do nothing;
+end $;
+revoke all on function chess_private.ensure_ratings70(uuid) from public,anon,authenticated;
 -- Explicit opt-in via queue search, generated pseudonyms only, no messaging or user directory.
 create function public.chess_search70(mode text,is_rated boolean) returns uuid language plpgsql security definer set search_path='' as $$
 declare u uuid:=chess_private.verified_chess_user(); other uuid; rid uuid; base int; inc int; myrating float8; waited float8; t timestamptz:=clock_timestamp();
@@ -69,6 +78,7 @@ begin
  base:=case mode when 'bullet' then 60 when 'blitz' then 180 when 'rapid' then 600 else 1800 end;
  inc:=case mode when 'bullet' then 1 when 'blitz' then 2 when 'rapid' then 5 else 10 end;
  perform pg_advisory_xact_lock(61001);
+ perform chess_private.ensure_ratings70(u);
  select id into rid from public.chess_rooms where u in(white_id,black_id) and status='playing' and result is null order by updated_at desc limit 1;
  if rid is not null then
  if not public.chess_room_flag(rid) then return rid;end if;rid:=null;
@@ -108,7 +118,7 @@ if other is null or enabled is null then raise exception 'Room unavailable';end 
 if enabled then insert into chess_private.blocks70 values(u,other) on conflict do nothing;else delete from chess_private.blocks70 where user_id=u and other_id=other;end if;return enabled;end $$;
 create function public.chess_my_ratings70() returns jsonb language plpgsql security definer set search_path='' as $$
 declare u uuid:=chess_private.verified_chess_user();
-begin return coalesce((select jsonb_agg(jsonb_build_object('pool',pool,'rating',round(rating::numeric),'rd',round(rd::numeric),'games',games)) from chess_private.rating70 where user_id=u),'[]'::jsonb);end $$;
+begin perform chess_private.ensure_ratings70(u);return coalesce((select jsonb_agg(jsonb_build_object('pool',pool,'rating',round(rating::numeric),'rd',round(rd::numeric),'games',games)) from chess_private.rating70 where user_id=u),'[]'::jsonb);end $$;
 create function public.chess_rank_opt70(enabled boolean) returns text language plpgsql security definer set search_path='' as $$
 declare u uuid:=chess_private.verified_chess_user();a text;
 begin if enabled is null then raise exception 'Invalid preference';end if;insert into chess_private.rank70(user_id,enabled) values(u,enabled) on conflict(user_id) do update set enabled=excluded.enabled returning alias into a;return a;end $$;
@@ -144,3 +154,12 @@ begin
 end $$;
 revoke all on function public.chess_report70(uuid,text) from public,anon,authenticated;
 grant execute on function public.chess_report70(uuid,text) to authenticated;
+
+create function public.chess_my_history70() returns table(pool text,old_rating int,new_rating int,settled_at timestamptz) language plpgsql security definer set search_path='' as $$
+declare u uuid:=chess_private.verified_chess_user();
+begin return query select e.pool,round(case when e.white_id=u then e.old_white else e.old_black end)::int,round(case when e.white_id=u then e.new_white else e.new_black end)::int,e.settled_at from chess_private.events70 e where u in(e.white_id,e.black_id) order by e.settled_at desc limit 100;end $$;
+revoke all on function public.chess_my_history70() from public,anon,authenticated;
+grant execute on function public.chess_my_history70() to authenticated;
+-- Keep the existing RPC compatible without allowing it to bypass the report quota.
+create or replace function public.chess_report_game(room uuid,reason text) returns void language plpgsql security definer set search_path='' as $$
+begin perform public.chess_report70(room,reason);end $$;
