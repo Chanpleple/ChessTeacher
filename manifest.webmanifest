@@ -14,5 +14,28 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
+  ],
+  "id": "./",
+  "orientation": "any",
+  "categories": [
+    "games",
+    "education"
+  ],
+  "shortcuts": [
+    {
+      "name": "Training hub",
+      "url": "training.html",
+      "description": "Practice tactics"
+    },
+    {
+      "name": "Analysis Studio",
+      "url": "studio.html",
+      "description": "Analyze a position"
+    },
+    {
+      "name": "Play online",
+      "url": "multiplayer.html",
+      "description": "Find an opponent"
+    }
   ]
 }
