@@ -1,5 +1,28 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+// Test the actual UCI bridge against a deterministic protocol fixture, without downloading Stockfish.
+{
+ const output=[],sent=[];let instances=0,engine;
+ class MockEngine{constructor(){instances++;engine=this}postMessage(command){sent.push(command)}terminate(){}}
+ const scope={Worker:MockEngine,self:{},postMessage:d=>output.push(JSON.parse(JSON.stringify(d))),setTimeout:()=>1,clearTimeout:()=>{}};
+ vm.runInNewContext(readFileSync('engine94-worker.js','utf8'),scope);
+ const fen='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+ const msg=(data)=>engine.onmessage({data});
+ scope.self.onmessage({data:{id:1,fen,ms:1500,multiPV:3}});
+ msg('uciok');msg('readyok');msg('readyok');
+ assert.ok(sent.includes('go movetime 1500'));
+ msg('info depth 12 multipv 1 score cp 35 pv e2e4 e7e5 g1f3');
+ msg('info depth 12 multipv 2 score cp 20 pv d2d4 d7d5');
+ msg('info depth 11 multipv 3 score cp 10 pv c2c4');
+ msg('bestmove e2e4');
+ const first=output.at(-1);assert.equal(first.id,1);assert.equal(first.candidates.length,2);assert.deepEqual(first.candidates[0].pv,['e2e4','e7e5','g1f3']);
+ scope.self.onmessage({data:{id:2,fen,ms:500,multiPV:1}});msg('readyok');
+ msg('info depth 18 score mate 3 pv e2e4 e7e5');msg('bestmove e2e4');
+ assert.equal(instances,1);assert.equal(output.at(-1).id,2);assert.equal(output.at(-1).candidates[0].mate,3);
+ console.log('Reusable UCI bridge, same-depth MultiPV and mate scores passed.');
+}
 const browser=await chromium.launch({headless:true});
 const context=await browser.newContext({serviceWorkers:'block'});
 await context.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8080/')?route.continue():route.abort());
@@ -9,7 +32,7 @@ try{
  await page.goto('http://127.0.0.1:8080/index.html');await page.locator('#board .sq').first().waitFor();
  assert.equal(await page.locator('#board .sq').count(),64);
  assert.equal((await page.locator('#rankNumber').textContent()).replace(/[^0-9]/g,''),'3450');
- assert.equal(await page.locator('#releaseVersion').textContent(),'9.3');
+ assert.equal(await page.locator('#releaseVersion').textContent(),'9.4');
  await page.locator('#board [data-square=e2]').click();await page.locator('#board [data-square=e4]').click();
  assert.match(await page.locator('#history').textContent(),/e4/);
  await page.locator('#undo').click();assert.doesNotMatch(await page.locator('#history').textContent(),/e4/);
@@ -18,6 +41,27 @@ try{
  await page.goto('http://127.0.0.1:8080/profile.html');await page.locator('#training .stat').first().waitFor();assert.match(await page.locator('#training').textContent(),/3450/);assert.equal(await page.locator('#shareWrap').isVisible(),false);
  await page.goto('http://127.0.0.1:8080/training.html');await page.locator('#board .sq').first().waitFor();assert.equal(await page.locator('#board .sq').count(),64);
  await page.goto('http://127.0.0.1:8080/studio.html');await page.locator('#board .sq').first().waitFor();assert.equal(await page.locator('#board .sq').count(),64);
+ // Use a deterministic worker fixture; the real WASM engine is external and not exercised here.
+ await context.route('**/engine94-worker.js?*',route=>route.fulfill({contentType:'application/javascript',body:`importScripts('/vendor/chess-0.10.3.js');let count=0;self.onmessage=e=>{const {id,fen}=e.data,g=new Chess(fen),legal=g.moves({verbose:true}),m=legal.find(m=>m.from==='d2'&&m.to==='d4')||legal[0];if(!m){postMessage({id,error:'No legal moves'});return}const uci=m.from+m.to+(m.promotion||'');g.move(m);const next=g.moves({verbose:true})[0];const pv=[uci];if(next)pv.push(next.from+next.to+(next.promotion||''));postMessage({id,move:uci,candidates:[{rank:1,depth:12,score:count++===0?250:100,mate:null,uci,pv}]})}`}));
+ await page.locator('#analyze').click();
+ await page.locator('.candidate94').first().waitFor();
+ const originalFen=await page.locator('#fen').inputValue();
+ await page.locator('.candidate94').first().click();await page.locator('#linePreview94').waitFor();
+ assert.equal(await page.locator('#previewBoard94 > div').count(),64);
+ await page.locator('#previewNext94').click();assert.match(await page.locator('#previewStatus94').textContent(),/2\/2/);
+ assert.equal(await page.locator('#fen').inputValue(),originalFen);
+ await page.locator('#closePreview94').click();
+ await page.locator('#board [data-square=e2]').click();await page.locator('#board [data-square=e4]').click();
+ await page.locator('#reviewGame90').click();await page.waitForFunction(()=>document.getElementById('reviewStatus90').textContent.includes('Review complete'));
+ assert.match(await page.locator('#reviewList90').textContent(),/Blunder/);
+ assert.equal(await page.locator('#reviewGraph94 svg').count(),1);
+ await page.locator('#saveMistakes94').click();assert.match(await page.locator('#reviewSave94').textContent(),/1 new positions/);
+ await page.goto('http://127.0.0.1:8080/mistakes94.html');
+ assert.equal(await page.locator('#due94').textContent(),'1');
+ assert.doesNotMatch(await page.locator('#status94').textContent(),/d4/);
+ await page.locator('#board [data-square=d2]').click();await page.locator('#board [data-square=d4]').click();
+ assert.match(await page.locator('#status94').textContent(),/Correct!/);
+ assert.equal(await page.locator('#due94').textContent(),'0');
  await page.goto('http://127.0.0.1:8080/opening-trainer90.html');await page.locator('#board .sq').first().waitFor();assert.equal(await page.locator('#board .sq').count(),64);assert.ok(await page.locator('#line option').count()>=8);
  await page.locator('#board [data-square=e2]').click();await page.locator('#board [data-square=e4]').click();assert.match(await page.locator('#progress').textContent(),/2\//);
  await page.locator('#hint').click();assert.match(await page.locator('#status').textContent(),/Repertoire move/);
