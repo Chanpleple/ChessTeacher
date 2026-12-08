@@ -1,5 +1,5 @@
 /* bird: time-bounded iterative deepening chess engine */
-importScripts('https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js');
+importScripts('vendor/chess-0.10.3.js');
 const V={p:100,n:320,b:335,r:500,q:950,k:0};
 let g,deadline,nodes,table,stop;
 function evalPos(){let score=0,phase=0;const b=g.board();for(const row of b)for(const p of row)if(p&&p.type!=='p'&&p.type!=='k')phase+=V[p.type];for(let r=0;r<8;r++)for(let c=0;c<8;c++){let p=b[r][c];if(!p)continue;const s=p.color==='w'?1:-1,adv=p.color==='w'?6-r:r-1,center=7-Math.abs(r-3.5)-Math.abs(c-3.5);let v=V[p.type];if(p.type==='p')v+=adv*12+center*4;else if(p.type==='n')v+=center*18;else if(p.type==='b')v+=center*10;else if(p.type==='k')v+=phase<2000?center*15:-center*12;score+=s*v}return (g.turn()==='w'?1:-1)*score}
