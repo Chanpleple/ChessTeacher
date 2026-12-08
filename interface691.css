@@ -1,0 +1,53 @@
+/* ChessTeacher — shared interface design, independent of chessboard customization. */
+@import url('assets/inter.css');
+:root{--ui-font:Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;--ui-bg:#141618;--ui-panel:#1c1f22;--ui-inset:#16191b;--ui-control:#25292c;--ui-border:#32373b;--ui-text:#edf0f2;--ui-muted:#a2abb2;--ui-accent:#a8c6a0;color-scheme:dark}
+body{font-family:var(--ui-font);font-size:14px;line-height:1.55;color:var(--ui-text)}
+body:not([data-surface]),body[data-surface=charcoal]{background-color:var(--ui-bg)}
+body[data-surface=midnight]{--ui-panel:#1b2638;--ui-inset:#151f2f;--ui-control:#253249;--ui-border:#35435b}
+body[data-surface=forest]{--ui-panel:#1d2b24;--ui-inset:#15241b;--ui-control:#283b2e;--ui-border:#374d3c}
+body[data-surface=plum]{--ui-panel:#302536;--ui-inset:#251d2a;--ui-control:#403246;--ui-border:#514057}
+body[data-surface=obsidian]{--ui-panel:#181a1d;--ui-inset:#101214;--ui-control:#232629;--ui-border:#303337}
+body[data-surface=ocean]{--ui-panel:#183440;--ui-inset:#122a34;--ui-control:#224654;--ui-border:#365664}
+body[data-surface=sand]{--ui-panel:#44372e;--ui-inset:#322820;--ui-control:#514237;--ui-border:#635244}
+body[data-surface=light]{--ui-panel:#fff;--ui-inset:#f0f2ef;--ui-control:#e9ede8;--ui-border:#d2d8d1;--ui-text:#202722;--ui-muted:#59655d;color:var(--ui-text);color-scheme:light}
+h1,h2,h3{font-family:var(--ui-font);font-weight:650;letter-spacing:-.035em;line-height:1.25}h1{font-size:clamp(23px,3vw,32px)}h2{font-size:17px}h3{font-size:14px}small,.muted{color:var(--ui-muted)}a{color:var(--ui-accent)}body[data-surface=light] a{color:#36573b}
+button:not(.sq),select,input:not([type=checkbox]):not([type=range]):not([type=color]),textarea{font-family:var(--ui-font);font-size:13px;font-weight:500;line-height:1.4;border-radius:7px;border-color:var(--ui-border);background:var(--ui-control);color:var(--ui-text)}
+button:not(.sq){padding:9px 13px;min-height:36px;transition:background .12s,border-color .12s;color:var(--ui-text);box-shadow:none}
+button:not(.sq):hover:not(:disabled){filter:none;border-color:var(--ui-muted)}button:not(.sq):disabled{opacity:.5}
+button.primary,body .primary{background:var(--ct65-accent,var(--ui-accent));color:#19251c;border-color:transparent;font-weight:650}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ui-accent);outline-offset:3px}
+body .panel,body #room,body #rankings,body #friends,body #guestGate{background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:9px;box-shadow:none;padding:18px}
+body .stat,body .card,body .ratingCard66,body .profileSummary div,body #advancedReview .metric{background:var(--ui-inset);border:0;border-radius:6px;padding:12px}
+body .stat strong,body .card strong,body .ratingCard66 strong,body #advancedReview .metric strong{color:var(--ui-text);font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.045em}
+body .hero{border-radius:8px}body .avatar{border-radius:8px}body .board{box-shadow:none}
+body .coach{background:transparent;padding:10px 0;border:0;border-radius:0;font:14px/1.65 var(--ui-font);color:var(--ui-text)}
+body .coachStyle64{background:transparent;border:0;border-top:1px solid var(--ui-border);border-radius:0;padding:12px 0 2px}
+body .coachStyle64 strong{color:var(--ui-text);font-size:14px;font-weight:650}
+body .coachStyle64 .styleTags span{background:var(--ui-control);color:var(--ui-muted);border-radius:4px;padding:3px 7px}
+body .mascotStage{background:var(--ui-inset);border-radius:7px;min-height:84px}
+body .coachCard{background:var(--ui-control);border-color:var(--ui-border);border-radius:6px}
+body .coachCard.active{background:var(--ui-inset);border-color:var(--ct65-accent,var(--ui-accent))}
+body .coachCard[data-persona=bird],body .coachCard[data-persona=bird].active{background:var(--ui-control);box-shadow:none}
+body .compactSettings{gap:7px 12px}body .compactSettings label{font-size:12px;color:var(--ui-muted)}body .compactSettings select{min-height:36px;margin-top:3px}
+body .profileForm,body #changelogDialog{background:var(--ui-panel);color:var(--ui-text);border-color:var(--ui-border);border-radius:10px}
+body #changelogDialog header{background:var(--ui-panel);border-color:var(--ui-border)}
+body .nav{gap:1px;border-color:var(--ui-border);padding-bottom:0;margin-bottom:22px;align-items:stretch}
+body .nav button{background:transparent;color:var(--ui-muted);border:0;border-bottom:2px solid transparent;border-radius:0;padding:12px 10px;font-size:12px;white-space:nowrap;transform:none;font-weight:550}
+body .nav button.active{background:transparent;color:var(--ui-text);border-bottom-color:var(--ct65-accent,var(--ui-accent));font-weight:650}
+body .nav button:hover:not(:disabled){color:var(--ui-text);background:var(--ui-panel);border-bottom-color:var(--ui-border)}
+body .sidebarTabs{gap:0;border-bottom:1px solid var(--ui-border);margin-bottom:12px}
+body .sidebarTabs button{background:transparent;border:0;border-radius:0;color:var(--ui-muted);border-bottom:2px solid transparent;font-size:12px}
+body .sidebarTabs button.active{background:transparent;color:var(--ui-text);border-bottom-color:var(--ct65-accent,var(--ui-accent))}
+body .brand h1{font-size:22px;font-weight:700;letter-spacing:-.055em}body .brand small{font-size:11px}
+body main>header{gap:16px;margin-bottom:12px}body .rankbox{min-width:140px}body .rankNumber{font-size:21px;font-weight:650;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+body .rankbar{height:4px;background:var(--ui-control)}body .rankbar i{background:var(--ct65-accent,var(--ui-accent))}
+body .accountButton{background:transparent;border-color:var(--ui-border)}body .profileAvatar{width:34px;height:34px;font-size:21px;background:var(--ui-control)}
+body .releaseCorner{margin:0 0 8px;animation:none}body .releaseCorner button{border:0;background:transparent;color:var(--ui-muted);padding:4px 0;font-size:11px;min-height:24px}body .releaseCorner small{border-color:var(--ui-border)}
+body .boardTools{gap:8px}body .controls{gap:8px}body .status{font-size:13px;font-weight:550}body .history{font:13px/1.8 var(--ui-font);font-variant-numeric:tabular-nums}
+body footer{color:var(--ui-muted);border-color:var(--ui-border);font-size:12px}
+body .achievement{border-radius:7px;box-shadow:none}
+body .toast{border-radius:7px;box-shadow:none}
+body .nav button:active,body .sidebarTabs button:active{transform:none}
+@media(min-width:851px){body .layout{gap:24px}}
+@media(max-width:600px){body main{padding:12px}body .nav{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;margin-bottom:14px;gap:0}body .nav button{flex:0 0 auto;padding:10px 12px;min-height:44px}body .panel{padding:13px}body .sidebarTabs button{min-height:44px}body button:not(.sq),body select{min-height:44px}body .releaseCorner button{min-height:28px}body .brand h1{font-size:21px}body .rankbox{min-width:0}body .controls{gap:6px}body .compactSettings input:not([type=range]):not([type=checkbox]),body .compactSettings select{font-size:16px}}
+@media(prefers-reduced-motion:reduce){body button:not(.sq){transition:none}}
