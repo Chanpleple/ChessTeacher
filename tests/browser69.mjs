@@ -27,6 +27,7 @@ import vm from 'node:vm';
 {
  const scope={window:{}};vm.runInNewContext(readFileSync('network96.js','utf8'),scope);
  const n=scope.window.CTNet96;
+ const read=n.createReadCoalescer();let calls=0;const get=()=>{calls++;return Promise.resolve(42)};assert.deepEqual(await Promise.all([read('a',get),read('a',get)]),[42,42]);assert.equal(calls,1);await read('a',get);assert.equal(calls,2);await assert.rejects(read('bad',()=>Promise.reject(Error('offline'))));assert.equal(await read('bad',get),42);
  assert.equal(n.interval({realtime:true}),15000);assert.equal(n.interval({realtime:false}),1500);
  assert.equal(n.interval({realtime:false,ownTurn:true}),4000);assert.equal(n.interval({hidden:true,realtime:true}),45000);
  assert.equal(n.interval({finished:true}),Infinity);assert.equal(n.interval({failures:5}),12000);
