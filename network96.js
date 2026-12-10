@@ -5,5 +5,8 @@ function interval({realtime=false,hidden=false,waiting=false,finished=false,fail
 function searchInterval(elapsed,hidden=false){return hidden?10000:elapsed<15000?1500:elapsed<60000?3000:6000}
 function inspect(snapshot,previous,id,uid){if(!snapshot||snapshot.id!==id||![snapshot.white_id,snapshot.black_id].includes(uid)||!Array.isArray(snapshot.moves)||snapshot.moves.length>600||!['waiting','playing','resigned'].includes(snapshot.status)||snapshot.result!=null&&!['white','black','draw'].includes(snapshot.result)||!Number.isFinite(Date.parse(snapshot.server_now))||!Number.isFinite(Date.parse(snapshot.updated_at)))return 'invalid';if(previous&&(snapshot.moves.length<previous.moves.length||Date.parse(snapshot.updated_at)<Date.parse(previous.updated_at)||previous.result&&snapshot.result!==previous.result||previous.status==='resigned'&&snapshot.status!=='resigned'))return 'stale';return 'ok'}
 function stateKey(r){return JSON.stringify([r.white_id,r.black_id,r.status,r.result,r.resigned_by,r.finish_reason,r.clock_seconds,r.white_ms,r.black_ms,r.turn_started_at,r.draw_offer_by,r.draw_offer_ply,r.custom_code,r.v7_pool,r.v7_increment,r.v7_rated,r.rated,r.finished_at])}
-window.CTNet96={backoff,interval,searchInterval,inspect,stateKey};
+function stagger(ms,seed=Math.random()){return Number.isFinite(ms)?Math.round(ms*(.85+.3*Math.max(0,Math.min(1,seed)))):ms}
+function retryDelay(failures,retryAfter=0,seed=Math.random()){return Math.max(Math.min(120000,Math.max(0,retryAfter)),stagger(backoff(failures,3000,60000),seed))}
+function isOverloaded(err){return [429,503,504].includes(Number(err?.status||err?.statusCode||err?.code))||/rate limit|too many requests|overload|temporarily unavailable|quota|capacity/i.test(String(err?.message||''))}
+window.CTNet96={backoff,interval,searchInterval,inspect,stateKey,stagger,retryDelay,isOverloaded};
 })();
