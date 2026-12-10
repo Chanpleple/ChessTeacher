@@ -27,8 +27,8 @@ import vm from 'node:vm';
 {
  const scope={window:{}};vm.runInNewContext(readFileSync('network96.js','utf8'),scope);
  const n=scope.window.CTNet96;
- assert.equal(n.interval({realtime:true}),8000);assert.equal(n.interval({realtime:false}),900);
- assert.equal(n.interval({realtime:false,ownTurn:true}),1800);assert.equal(n.interval({hidden:true,realtime:true}),12000);
+ assert.equal(n.interval({realtime:true}),5000);assert.equal(n.interval({realtime:false}),700);
+ assert.equal(n.interval({realtime:false,ownTurn:true}),1500);assert.equal(n.interval({hidden:true,realtime:true}),12000);
  assert.equal(n.interval({finished:true}),Infinity);assert.equal(n.interval({failures:5}),12000);
  assert.equal(n.searchInterval(1000),1200);assert.equal(n.searchInterval(70000),3500);assert.equal(n.searchInterval(0,true),4500);
  const snapshot={id:'r',white_id:'a',black_id:'b',status:'playing',moves:['e2e4'],server_now:'2026-01-01T12:00:02Z',updated_at:'2026-01-01T12:00:01Z',result:null};
@@ -45,7 +45,7 @@ await context.route('**/*',route=>route.request().url().startsWith('http://127.0
 await context.addInitScript(()=>{localStorage.setItem('ct-active-profile','guest');localStorage.setItem('ct-rank','3450');localStorage.setItem('ct-custom61',JSON.stringify({uiLanguage:'de'}));localStorage.setItem('ct-settings',JSON.stringify({mode:'local',color:'w',voice:false,sound:false}));});
 const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
 try{
- await page.goto('http://127.0.0.1:8080/index.html');await page.locator('#board .sq').first().waitFor();
+ await page.goto('http://127.0.0.1:8080/index.html');await page.locator('#preview99 span').first().waitFor();assert.equal(await page.locator('#preview99 > span').count(),64);assert.equal(await page.locator('#playView').isVisible(),false);await page.locator('#coach99').click();await page.locator('#mode').selectOption('local');await page.locator('#board .sq').first().waitFor();
  assert.equal(await page.locator('#board .sq').count(),64);
  assert.equal((await page.locator('#rankNumber').textContent()).replace(/[^0-9]/g,''),'3450');
  assert.equal(await page.locator('#releaseVersion').textContent(),'9.7');
