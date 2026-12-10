@@ -30,7 +30,7 @@ import vm from 'node:vm';
  assert.equal(n.interval({realtime:true}),15000);assert.equal(n.interval({realtime:false}),1500);
  assert.equal(n.interval({realtime:false,ownTurn:true}),4000);assert.equal(n.interval({hidden:true,realtime:true}),45000);
  assert.equal(n.interval({finished:true}),Infinity);assert.equal(n.interval({failures:5}),12000);
- assert.equal(n.searchInterval(1000),1500);assert.equal(n.searchInterval(70000),6000);assert.equal(n.searchInterval(0,true),10000);
+ assert.equal(n.stagger(1000,0),850);assert.equal(n.stagger(1000,1),1150);assert.equal(n.stagger(Infinity,0),Infinity);assert.equal(n.retryDelay(1,0,.5),3000);assert.equal(n.retryDelay(8,90000,.5),90000);assert.equal(n.isOverloaded({status:429}),true);assert.equal(n.isOverloaded({message:'invalid move'}),false);assert.equal(n.searchInterval(1000),1500);assert.equal(n.searchInterval(70000),6000);assert.equal(n.searchInterval(0,true),10000);
  const snapshot={id:'r',white_id:'a',black_id:'b',status:'playing',moves:['e2e4'],server_now:'2026-01-01T12:00:02Z',updated_at:'2026-01-01T12:00:01Z',result:null};
  assert.equal(n.inspect(snapshot,null,'r','a'),'ok');assert.equal(n.inspect(snapshot,null,'r','x'),'invalid');
  assert.equal(n.inspect({...snapshot,moves:[]},snapshot,'r','a'),'stale');
@@ -48,7 +48,7 @@ try{
  await page.goto('http://127.0.0.1:8080/index.html');await page.locator('#preview99 span').first().waitFor();assert.equal(await page.locator('#preview99 > span').count(),64);assert.equal(await page.locator('#preview99 img.piece').count(),32);assert.equal(new URL(page.url()).pathname,'/');assert.equal(await page.locator('#playView').isVisible(),false);await page.locator('#coach99').click();await page.locator('[data-side=settings]').click();await page.locator('#mode').selectOption('local');await page.locator('#board .sq').first().waitFor();
  assert.equal(await page.locator('#board .sq').count(),64);
  assert.equal((await page.locator('#rankNumber').textContent()).replace(/[^0-9]/g,''),'3450');
- assert.equal(await page.locator('#releaseVersion').textContent(),'10.0');
+ assert.equal(await page.locator('#releaseVersion').textContent(),'10.1');
  await page.locator('#board [data-square=e2]').click();await page.locator('#board [data-square=e4]').click();
  assert.match(await page.locator('#history').textContent(),/e4/);
  await page.locator('#undo').click();assert.doesNotMatch(await page.locator('#history').textContent(),/e4/);
