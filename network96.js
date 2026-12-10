@@ -8,5 +8,6 @@ function stateKey(r){return JSON.stringify([r.white_id,r.black_id,r.status,r.res
 function stagger(ms,seed=Math.random()){return Number.isFinite(ms)?Math.round(ms*(.85+.3*Math.max(0,Math.min(1,seed)))):ms}
 function retryDelay(failures,retryAfter=0,seed=Math.random()){return Math.max(Math.min(120000,Math.max(0,retryAfter)),stagger(backoff(failures,3000,60000),seed))}
 function isOverloaded(err){return [429,503,504].includes(Number(err?.status||err?.statusCode||err?.code))||/rate limit|too many requests|overload|temporarily unavailable|quota|capacity/i.test(String(err?.message||''))}
-window.CTNet96={backoff,interval,searchInterval,inspect,stateKey,stagger,retryDelay,isOverloaded};
+function createReadCoalescer(){const pending=new Map();return function read(key,fn){if(pending.has(key))return pending.get(key);const p=Promise.resolve().then(fn).finally(()=>{if(pending.get(key)===p)pending.delete(key)});pending.set(key,p);return p}}
+window.CTNet96={createReadCoalescer,backoff,interval,searchInterval,inspect,stateKey,stagger,retryDelay,isOverloaded};
 })();

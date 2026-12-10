@@ -27,6 +27,7 @@ import vm from 'node:vm';
 {
  const scope={window:{}};vm.runInNewContext(readFileSync('network96.js','utf8'),scope);
  const n=scope.window.CTNet96;
+ const read=n.createReadCoalescer();let calls=0;const get=()=>{calls++;return Promise.resolve(42)};assert.deepEqual(await Promise.all([read('a',get),read('a',get)]),[42,42]);assert.equal(calls,1);await read('a',get);assert.equal(calls,2);await assert.rejects(read('bad',()=>Promise.reject(Error('offline'))));assert.equal(await read('bad',get),42);
  assert.equal(n.interval({realtime:true}),15000);assert.equal(n.interval({realtime:false}),1500);
  assert.equal(n.interval({realtime:false,ownTurn:true}),4000);assert.equal(n.interval({hidden:true,realtime:true}),45000);
  assert.equal(n.interval({finished:true}),Infinity);assert.equal(n.interval({failures:5}),12000);
@@ -45,10 +46,10 @@ await context.route('**/*',route=>route.request().url().startsWith('http://127.0
 await context.addInitScript(()=>{localStorage.setItem('ct-active-profile','guest');localStorage.setItem('ct-rank','3450');localStorage.setItem('ct-custom61',JSON.stringify({uiLanguage:'de'}));localStorage.setItem('ct-settings',JSON.stringify({mode:'local',color:'w',voice:false,sound:false}));});
 const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
 try{
- await page.goto('http://127.0.0.1:8080/index.html');await page.locator('#preview99 span').first().waitFor();assert.equal(await page.locator('#preview99 > span').count(),64);assert.equal(await page.locator('#preview99 img.piece').count(),32);assert.equal(new URL(page.url()).pathname,'/');assert.equal(await page.locator('#playView').isVisible(),false);await page.locator('#coach99').click();await page.locator('[data-side=settings]').click();await page.locator('#mode').selectOption('local');await page.locator('#board .sq').first().waitFor();
+ await page.goto('http://127.0.0.1:8080/index.html');await page.locator('#preview99 span').first().waitFor();assert.equal(await page.locator('#preview99 > span').count(),64);assert.equal(await page.locator('#preview99 img.piece').count(),32);assert.equal(new URL(page.url()).pathname,'/');assert.equal(await page.locator('#playView').isVisible(),false);await page.setViewportSize({width:390,height:844});assert.equal(await page.locator('.hubGrid102').evaluate(e=>getComputedStyle(e).display),'grid');assert.equal(await page.locator('.hubGrid102 > a').first().evaluate(e=>getComputedStyle(e).display),'flex');assert.match(await page.locator('.hub102 h3').textContent(),/Wähle deine nächste Herausforderung/);assert.match(await page.locator('#local102').textContent(),/Zu zweit spielen/);await page.setViewportSize({width:1280,height:800});await page.locator('#coach99').click();await page.locator('[data-side=settings]').click();await page.locator('#mode').selectOption('local');await page.locator('#board .sq').first().waitFor();
  assert.equal(await page.locator('#board .sq').count(),64);
  assert.equal((await page.locator('#rankNumber').textContent()).replace(/[^0-9]/g,''),'3450');
- assert.equal(await page.locator('#releaseVersion').textContent(),'10.3');
+ assert.equal(await page.locator('#releaseVersion').textContent(),'10.4');
  await page.locator('#board [data-square=e2]').click();await page.locator('#board [data-square=e4]').click();
  assert.match(await page.locator('#history').textContent(),/e4/);
  await page.locator('#undo').click();assert.doesNotMatch(await page.locator('#history').textContent(),/e4/);
