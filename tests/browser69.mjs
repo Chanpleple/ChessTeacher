@@ -164,6 +164,7 @@ try{
   assert.equal(await nav.locator('a[aria-current=page]').count(),1,path);
   assert.ok(await nav.locator('.shellBrand97').isVisible(),path);
   assert.ok(await page.evaluate(()=>document.querySelector('.shell97').scrollWidth<=document.documentElement.clientWidth),path+' navigation overflow');
+  const toggle=nav.locator('#navToggle108');if(await toggle.isVisible()){await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'true',path);}
   await nav.locator('summary').click();assert.ok(await nav.locator('.shellMenu97 a').first().isVisible(),path);await nav.locator('summary').click();
  }
  await page.goto('http://127.0.0.1:8080/help104.html');assert.ok(await page.locator('#faq details').count()>5);await page.locator('#search107').fill('Bird');assert.equal(await page.locator('#faq details').count(),1);await page.locator('#message').fill('Test feedback');assert.match(await page.locator('#length107').textContent(),/13/);assert.deepEqual(errors,[]);console.log('Guest startup, persisted points, move/undo, German beginner, private profile, training and studio passed.');
