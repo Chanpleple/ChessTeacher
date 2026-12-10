@@ -27,10 +27,10 @@ import vm from 'node:vm';
 {
  const scope={window:{}};vm.runInNewContext(readFileSync('network96.js','utf8'),scope);
  const n=scope.window.CTNet96;
- assert.equal(n.interval({realtime:true}),5000);assert.equal(n.interval({realtime:false}),700);
- assert.equal(n.interval({realtime:false,ownTurn:true}),1500);assert.equal(n.interval({hidden:true,realtime:true}),12000);
+ assert.equal(n.interval({realtime:true}),15000);assert.equal(n.interval({realtime:false}),1500);
+ assert.equal(n.interval({realtime:false,ownTurn:true}),4000);assert.equal(n.interval({hidden:true,realtime:true}),45000);
  assert.equal(n.interval({finished:true}),Infinity);assert.equal(n.interval({failures:5}),12000);
- assert.equal(n.searchInterval(1000),1200);assert.equal(n.searchInterval(70000),3500);assert.equal(n.searchInterval(0,true),4500);
+ assert.equal(n.searchInterval(1000),1500);assert.equal(n.searchInterval(70000),6000);assert.equal(n.searchInterval(0,true),10000);
  const snapshot={id:'r',white_id:'a',black_id:'b',status:'playing',moves:['e2e4'],server_now:'2026-01-01T12:00:02Z',updated_at:'2026-01-01T12:00:01Z',result:null};
  assert.equal(n.inspect(snapshot,null,'r','a'),'ok');assert.equal(n.inspect(snapshot,null,'r','x'),'invalid');
  assert.equal(n.inspect({...snapshot,moves:[]},snapshot,'r','a'),'stale');
