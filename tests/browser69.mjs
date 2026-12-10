@@ -45,10 +45,10 @@ await context.route('**/*',route=>route.request().url().startsWith('http://127.0
 await context.addInitScript(()=>{localStorage.setItem('ct-active-profile','guest');localStorage.setItem('ct-rank','3450');localStorage.setItem('ct-custom61',JSON.stringify({uiLanguage:'de'}));localStorage.setItem('ct-settings',JSON.stringify({mode:'local',color:'w',voice:false,sound:false}));});
 const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
 try{
- await page.goto('http://127.0.0.1:8080/index.html');await page.locator('#preview99 span').first().waitFor();assert.equal(await page.locator('#preview99 > span').count(),64);assert.equal(await page.locator('#playView').isVisible(),false);await page.locator('#coach99').click();await page.locator('[data-side=settings]').click();await page.locator('#mode').selectOption('local');await page.locator('#board .sq').first().waitFor();
+ await page.goto('http://127.0.0.1:8080/index.html');await page.locator('#preview99 span').first().waitFor();assert.equal(await page.locator('#preview99 > span').count(),64);assert.equal(await page.locator('#preview99 img.piece').count(),32);assert.equal(new URL(page.url()).pathname,'/');assert.equal(await page.locator('#playView').isVisible(),false);await page.locator('#coach99').click();await page.locator('[data-side=settings]').click();await page.locator('#mode').selectOption('local');await page.locator('#board .sq').first().waitFor();
  assert.equal(await page.locator('#board .sq').count(),64);
  assert.equal((await page.locator('#rankNumber').textContent()).replace(/[^0-9]/g,''),'3450');
- assert.equal(await page.locator('#releaseVersion').textContent(),'9.9');
+ assert.equal(await page.locator('#releaseVersion').textContent(),'10.0');
  await page.locator('#board [data-square=e2]').click();await page.locator('#board [data-square=e4]').click();
  assert.match(await page.locator('#history').textContent(),/e4/);
  await page.locator('#undo').click();assert.doesNotMatch(await page.locator('#history').textContent(),/e4/);
