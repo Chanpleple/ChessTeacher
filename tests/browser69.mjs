@@ -49,7 +49,7 @@ try{
  await page.goto('http://127.0.0.1:8080/index.html');await page.locator('#preview99 span').first().waitFor();assert.equal(await page.locator('#preview99 > span').count(),64);assert.equal(await page.locator('#preview99 img.piece').count(),32);assert.equal(new URL(page.url()).pathname,'/');assert.equal(await page.locator('#playView').isVisible(),false);await page.setViewportSize({width:390,height:844});assert.equal(await page.locator('.hubGrid102').evaluate(e=>getComputedStyle(e).display),'grid');assert.equal(await page.locator('.hubGrid102 > a').first().evaluate(e=>getComputedStyle(e).display),'flex');assert.match(await page.locator('.hub102 h3').textContent(),/Wähle deine nächste Herausforderung/);assert.match(await page.locator('#local102').textContent(),/Zu zweit spielen/);await page.setViewportSize({width:1280,height:800});assert.equal(await page.locator('#homeLang105 option').count(),12);await page.locator('#homeLang105').selectOption('fr');assert.match(await page.locator('.copy99 h2').textContent(),/Votre prochain coup/);await page.locator('#homeLang105').selectOption('ar');assert.equal(await page.locator('html').getAttribute('dir'),'rtl');await page.locator('#homeLang105').selectOption('de');assert.equal(await page.locator('html').getAttribute('dir'),'ltr');await page.locator('#coach99').click();await page.locator('[data-side=settings]').click();await page.locator('#mode').selectOption('local');await page.locator('#board .sq').first().waitFor();
  assert.equal(await page.locator('#board .sq').count(),64);
  assert.equal((await page.locator('#rankNumber').textContent()).replace(/[^0-9]/g,''),'3450');
- assert.equal(await page.locator('#releaseVersion').textContent(),'10.6');
+ assert.equal(await page.locator('#releaseVersion').textContent(),'10.7');
  await page.locator('#board [data-square=e2]').click();await page.locator('#board [data-square=e4]').click();
  assert.match(await page.locator('#history').textContent(),/e4/);
  await page.locator('#undo').click();assert.doesNotMatch(await page.locator('#history').textContent(),/e4/);
@@ -166,5 +166,5 @@ try{
   assert.ok(await page.evaluate(()=>document.querySelector('.shell97').scrollWidth<=document.documentElement.clientWidth),path+' navigation overflow');
   await nav.locator('summary').click();assert.ok(await nav.locator('.shellMenu97 a').first().isVisible(),path);await nav.locator('summary').click();
  }
- assert.deepEqual(errors,[]);console.log('Guest startup, persisted points, move/undo, German beginner, private profile, training and studio passed.');
+ await page.goto('http://127.0.0.1:8080/help104.html');assert.ok(await page.locator('#faq details').count()>5);await page.locator('#search107').fill('Bird');assert.equal(await page.locator('#faq details').count(),1);await page.locator('#message').fill('Test feedback');assert.match(await page.locator('#length107').textContent(),/13/);assert.deepEqual(errors,[]);console.log('Guest startup, persisted points, move/undo, German beginner, private profile, training and studio passed.');
 }finally{await browser.close()}
